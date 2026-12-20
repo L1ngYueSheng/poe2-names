@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流放之路2 简繁对照</title>
+<style>
+body{background:#14100c;color:#e8dcc3;font-family:system-ui,sans-serif;margin:0;padding:16px;max-width:860px;margin:auto}
+h1{font-size:22px;color:#c8a24a} .sub{color:#9a8b6d;font-size:13px}
+input,textarea,select{background:#221b12;color:#e8dcc3;border:1px solid #4a3a20;border-radius:8px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button,.cats button{background:#2a2114;color:#e8dcc3;border:1px solid #4a3a20;border-radius:20px;padding:6px 14px;cursor:pointer}
+.tabs button.on,.cats button.on{background:#c8a24a;color:#14100c;font-weight:700}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #2e2517;cursor:pointer}
+.row:hover{background:#1e180f}.tw{color:#ffd97a;font-size:18px}.en{color:#9a8b6d;font-size:12px}
+.cat{color:#8a7a55;font-size:12px;border:1px solid #4a3a20;border-radius:10px;padding:1px 8px;white-space:nowrap}
+#exact{font-size:30px;color:#ffd97a;text-align:center;padding:14px;cursor:pointer}
+textarea{height:130px} .out{white-space:pre-wrap;background:#1e180f;border-radius:8px;padding:12px;min-height:60px;margin-top:10px}
+.copy{background:#c8a24a;color:#14100c;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;margin-top:10px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#c8a24a;color:#14100c;padding:8px 18px;border-radius:20px;display:none}
+</style></head><body>
+<h1>流放之路2 简繁对照</h1>
+<div class="sub" id="meta">加载中…</div>
+<div class="tabs"><button id="tabSearch" class="on">查名称</button><button id="tabConv">整段转换</button></div>
+<div id="paneSearch">
+<input id="q" placeholder="输入简中 / 繁中 / 英文名，如：神圣石">
+<div class="cats" id="cats"></div>
+<div id="exact"></div>
+<div id="list"></div>
+</div>
+<div id="paneConv" style="display:none">
+<textarea id="src" placeholder="粘贴一段简中文本，里面的游戏名词会替换成台服繁体译名"></textarea>
+<button class="copy" id="doConv">转换成繁体</button>
+<div class="out" id="dst"></div>
+<button class="copy" id="copyDst">复制结果</button>
+</div>
+<div id="toast">已复制</div>
+<script>
+let ITEMS=[],cat='全部';
+const $=id=>document.getElementById(id);
+function toast(){const t=$('toast');t.style.display='block';setTimeout(()=>t.style.display='none',1200)}
+function copy(s){navigator.clipboard.writeText(s).then(toast)}
+fetch('data.json').then(r=>r.json()).then(d=>{
+  ITEMS=d.items;
+  $('meta').textContent=`共 ${d.count} 条 · 数据来自 poe2db.tw · 更新于 ${new Date(d.updated).toLocaleString('zh-CN')}`;
+  const cats=['全部',...new Set(ITEMS.map(x=>x.cat))];
+  $('cats').innerHTML=cats.map(c=>`<button data-c="${c}" class="${c==='全部'?'on':''}">${c}</button>`).join('');
+  $('cats').onclick=e=>{if(e.target.dataset.c){cat=e.target.dataset.c;
+    [...$('cats').children].forEach(b=>b.classList.toggle('on',b.dataset.c===cat));render()}};
+  render();
+});
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  let rows=ITEMS.filter(x=>(cat==='全部'||x.cat===cat)&&(!q||x.cn.includes(q)||x.tw.includes(q)||x.en.toLowerCase().includes(q)));
+  const exact=rows.find(x=>x.cn===q||x.tw===q);
+  $('exact').textContent=exact?exact.tw:'';$('exact').onclick=exact?()=>copy(exact.tw):null;
+  rows=rows.slice(0,200);
+  $('list').innerHTML=rows.map(x=>`<div class="row" data-tw="${x.tw}"><div><div>${x.cn} → <span class="tw">${x.tw}</span></div><div class="en">${x.en}</div></div><span class="cat">${x.cat}</span></div>`).join('')
+    ||'<p class="sub">没找到，换个关键词试试</p>';
+  $('list').onclick=e=>{const r=e.target.closest('.row');if(r)copy(r.dataset.tw)};
+}
+$('q').oninput=render;
+$('tabSearch').onclick=()=>{$('paneSearch').style.display='';$('paneConv').style.display='none';$('tabSearch').classList.add('on');$('tabConv').classList.remove('on')};
+$('tabConv').onclick=()=>{$('paneSearch').style.display='none';$('paneConv').style.display='';$('tabConv').classList.add('on');$('tabSearch').classList.remove('on')};
+$('doConv').onclick=()=>{
+  let s=$('src').value;
+  const map=[...ITEMS].filter(x=>x.cn!==x.tw&&x.cn.length>=2).sort((a,b)=>b.cn.length-a.cn.length);
+  for(const x of map)s=s.split(x.cn).join(x.tw);
+  $('dst').textContent=s;
+};
+$('copyDst').onclick=()=>copy($('dst').textContent);
+</script></body></html>
