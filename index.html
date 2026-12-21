@@ -16,7 +16,11 @@ input,textarea,select{background:#221b12;color:#e8dcc3;border:1px solid #4a3a20;
 textarea{height:130px} .out{white-space:pre-wrap;background:#1e180f;border-radius:8px;padding:12px;min-height:60px;margin-top:10px}
 .copy{background:#c8a24a;color:#14100c;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;margin-top:10px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#c8a24a;color:#14100c;padding:8px 18px;border-radius:20px;display:none}
+.poe2nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.poe2nav a{color:#e8dcc3;text-decoration:none;border:1px solid #4a3a20;border-radius:20px;padding:6px 16px;font-size:14px;background:#2a2114}
+.poe2nav a.on{background:#c8a24a;color:#14100c;font-weight:700;border-color:#c8a24a}
 </style></head><body>
+<nav class="poe2nav"><a href="https://l1ngyuesheng.github.io/poe2-price-check/">装备查价</a><a href="https://l1ngyuesheng.github.io/poe2-prices/">通货物价</a><a href="https://l1ngyuesheng.github.io/poe2-names/" class=on>简繁对照</a></nav>
 <h1>流放之路2 简繁对照</h1>
 <div class="sub" id="meta">加载中…</div>
 <div class="tabs"><button id="tabSearch" class="on">查名称</button><button id="tabConv">整段转换</button></div>
@@ -35,6 +39,9 @@ textarea{height:130px} .out{white-space:pre-wrap;background:#1e180f;border-radiu
 <div id="toast">已复制</div>
 <script>
 let ITEMS=[],cat='全部';
+const SS='poe2names_state';
+function saveState(){try{sessionStorage.setItem(SS,JSON.stringify({q:$('q').value,cat,tab:$('paneConv').style.display!=='none'?'conv':'search',src:$('src').value,dst:$('dst').textContent}))}catch(e){}}
+function loadState(){try{return JSON.parse(sessionStorage.getItem(SS)||'null')}catch(e){return null}}
 const $=id=>document.getElementById(id);
 function toast(){const t=$('toast');t.style.display='block';setTimeout(()=>t.style.display='none',1200)}
 function copy(s){navigator.clipboard.writeText(s).then(toast)}
@@ -43,8 +50,11 @@ fetch('data.json').then(r=>r.json()).then(d=>{
   $('meta').textContent=`共 ${d.count} 条 · 数据来自 poe2db.tw · 更新于 ${new Date(d.updated).toLocaleString('zh-CN')}`;
   const cats=['全部',...new Set(ITEMS.map(x=>x.cat))];
   $('cats').innerHTML=cats.map(c=>`<button data-c="${c}" class="${c==='全部'?'on':''}">${c}</button>`).join('');
+  const st=loadState();
+  if(st){if(st.q)$('q').value=st.q;if(st.cat&&cats.includes(st.cat))cat=st.cat;
+    [...$('cats').children].forEach(b=>b.classList.toggle('on',b.dataset.c===cat));}
   $('cats').onclick=e=>{if(e.target.dataset.c){cat=e.target.dataset.c;
-    [...$('cats').children].forEach(b=>b.classList.toggle('on',b.dataset.c===cat));render()}};
+    [...$('cats').children].forEach(b=>b.classList.toggle('on',b.dataset.c===cat));render();saveState()}};
   render();
 });
 function render(){
@@ -57,14 +67,19 @@ function render(){
     ||'<p class="sub">没找到，换个关键词试试</p>';
   $('list').onclick=e=>{const r=e.target.closest('.row');if(r)copy(r.dataset.tw)};
 }
-$('q').oninput=render;
-$('tabSearch').onclick=()=>{$('paneSearch').style.display='';$('paneConv').style.display='none';$('tabSearch').classList.add('on');$('tabConv').classList.remove('on')};
-$('tabConv').onclick=()=>{$('paneSearch').style.display='none';$('paneConv').style.display='';$('tabConv').classList.add('on');$('tabSearch').classList.remove('on')};
+$('q').oninput=()=>{render();saveState()};
+$('tabSearch').onclick=()=>{$('paneSearch').style.display='';$('paneConv').style.display='none';$('tabSearch').classList.add('on');$('tabConv').classList.remove('on');saveState()};
+$('tabConv').onclick=()=>{$('paneSearch').style.display='none';$('paneConv').style.display='';$('tabConv').classList.add('on');$('tabSearch').classList.remove('on');saveState()};
 $('doConv').onclick=()=>{
   let s=$('src').value;
   const map=[...ITEMS].filter(x=>x.cn!==x.tw&&x.cn.length>=2).sort((a,b)=>b.cn.length-a.cn.length);
   for(const x of map)s=s.split(x.cn).join(x.tw);
-  $('dst').textContent=s;
+  $('dst').textContent=s;saveState();
 };
 $('copyDst').onclick=()=>copy($('dst').textContent);
+$('src').oninput=saveState;
+(function(){const st=loadState();if(!st)return;
+  if(st.src)$('src').value=st.src;
+  if(st.dst)$('dst').textContent=st.dst;
+  if(st.tab==='conv')$('tabConv').onclick();})();
 </script></body></html>
